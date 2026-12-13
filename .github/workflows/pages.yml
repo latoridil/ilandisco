@@ -13,34 +13,9 @@ concurrency:
   group: ilandisco-pages
   cancel-in-progress: true
 jobs:
-  publish:
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    permissions:
-      contents: read
-      pages: write
-      id-token: write
-    environment:
-      name: github-pages
-      url: ${{ steps.deploy.outputs.page_url }}
-    steps:
-      - uses: actions/checkout@v6
-      - uses: actions/cache/restore@v4
-        with:
-          path: data/archive.sqlite3
-          key: archive-v1-${{ github.run_id }}-${{ github.run_attempt }}
-          restore-keys: archive-v1-
-      - name: Build from available archive
-        run: python3 scripts/build_pages.py --data data --out site
-      - uses: actions/upload-pages-artifact@v4
-        with:
-          path: site
-      - id: deploy
-        uses: actions/deploy-pages@v4
   refresh:
-    needs: publish
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 25
     permissions:
       contents: read
       pages: write
@@ -71,9 +46,6 @@ jobs:
           key: archive-v1-${{ github.run_id }}-${{ github.run_attempt }}
       - uses: actions/upload-pages-artifact@v4
         with:
-          name: updated-site
           path: site
       - id: deploy
         uses: actions/deploy-pages@v4
-        with:
-          artifact_name: updated-site
