@@ -11,11 +11,11 @@ Results show a title, publication date, short preview and official source link. 
 - `rgagent/core.py`: rate-limited Python collector, PDF/OCR extraction and SQLite archive.
 - `scripts/build_pages.py`: exports the last 15 days into a static search index.
 - `scripts/pages_search.js`: Turkish-aware keyword matching in the browser.
-- `.github/workflows/pages.yml`: archive refresh and GitHub Pages deployment, scheduled for 09:17 Europe/Istanbul. Scheduled Actions may run later than the requested minute.
+- `.github/workflows/pages.yml`: publishes the available archive immediately, then refreshes today, scheduled for 09:17 Europe/Istanbul. Scheduled Actions may run later than the requested minute.
 
 Scope: the normal daily issue’s **Çeşitli İlanlar** section. Supplementary issues and external university sites are outside the index. Failed downloads and incomplete days are disclosed beside the results. Matches are excerpts, not confirmation of eligibility, application deadlines or available positions.
 
-PDF text comes from Poppler; scanned pages can use Tesseract with Turkish and English. Original documents remain at their official source. The Pages build publishes only announcement search text and source metadata, not local filesystem paths or credentials.
+PDF text comes from Poppler; scanned pages can use Tesseract with Turkish and English. The first publication includes one previously read official PDF as an explicitly incomplete archive. Original documents remain at their official source. The Pages build publishes only announcement search text and source metadata, not local filesystem paths or credentials.
 
 ## Checks
 

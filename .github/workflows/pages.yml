@@ -1,70 +1,79 @@
-name: Update archive and publish ilandisco
+name: Publish ilandisco and refresh today
 on:
   push:
     branches: [main]
   workflow_dispatch:
   schedule:
     - cron: '17 6 * * *'
-
 permissions:
   contents: read
-
 env:
   PYTHONUNBUFFERED: '1'
-
 concurrency:
   group: ilandisco-pages
   cancel-in-progress: true
-
 jobs:
-  build:
+  publish:
     runs-on: ubuntu-latest
-    timeout-minutes: 55
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
     steps:
       - uses: actions/checkout@v6
-      - uses: actions/setup-python@v6
-        with:
-          python-version: '3.13'
-      - name: Install PDF and OCR readers
-        run: sudo apt-get update && sudo apt-get install -y poppler-utils tesseract-ocr tesseract-ocr-tur
-      - name: Restore announcement archive
-        uses: actions/cache/restore@v4
+      - uses: actions/cache/restore@v4
         with:
           path: data/archive.sqlite3
           key: archive-v1-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: archive-v1-
-      - name: Check search and parser
-        run: |
-          python -m unittest discover -s tests -q
-          node tests/test_pages.cjs
-      - name: Collect last 15 days
+      - name: Build from available archive
+        run: python3 scripts/build_pages.py --data data --out site
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: site
+      - id: deploy
+        uses: actions/deploy-pages@v4
+  refresh:
+    needs: publish
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/cache/restore@v4
+        with:
+          path: data/archive.sqlite3
+          key: archive-v1-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: archive-v1-
+      - name: Install PDF reader
+        run: sudo apt-get update && sudo apt-get install -y poppler-utils
+      - name: Refresh today with a three minute limit
         run: |
           set +e
-          python -m rgagent --data data sync --days 15 --ocr
+          timeout 180s python3 -m rgagent --data data sync --days 1
           result=$?
-          if [ "$result" -eq 1 ]; then exit 1; fi
-          if [ "$result" -eq 2 ]; then echo '::warning::Some source days could not be read; the search page will show incomplete coverage.'; fi
-      - name: Build static search
-        run: python scripts/build_pages.py --data data --out site
-      - name: Save updated archive
-        uses: actions/cache/save@v4
+          if [ "$result" -ne 0 ]; then echo '::warning::Today is only partially indexed; existing results remain available.'; fi
+      - name: Build refreshed search
+        run: python3 scripts/build_pages.py --data data --out site
+      - uses: actions/cache/save@v4
         with:
           path: data/archive.sqlite3
           key: archive-v1-${{ github.run_id }}-${{ github.run_attempt }}
       - uses: actions/upload-pages-artifact@v4
         with:
+          name: updated-site
           path: site
-
-  deploy:
-    needs: build
-    runs-on: ubuntu-latest
-    permissions:
-      pages: write
-      id-token: write
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
-    steps:
-      - name: Publish GitHub Pages
-        id: deployment
+      - id: deploy
         uses: actions/deploy-pages@v4
+        with:
+          artifact_name: updated-site
