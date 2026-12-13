@@ -9,9 +9,12 @@ on:
 permissions:
   contents: read
 
+env:
+  PYTHONUNBUFFERED: '1'
+
 concurrency:
   group: ilandisco-pages
-  cancel-in-progress: false
+  cancel-in-progress: true
 
 jobs:
   build:

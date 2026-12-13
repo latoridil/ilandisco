@@ -322,7 +322,18 @@ def sync(store, start, end, scope="various", fetcher=None, ocr=False, force_ocr=
     requested = ["4"] if scope == "various" else list(SECTIONS)
     client = fetcher or Fetcher()
     failures = 0
-    for day in dates(start, end):
+    # A site-wide access failure affects every day; do not repeat it 15 times.
+    requested_days = list(dates(start, end))
+    if isinstance(client, Fetcher):
+        try:
+            client.check_robots()
+        except Exception as e:
+            progress(f"Kaynağa erişilemiyor: {e}")
+            for day in requested_days:
+                for section in requested:
+                    store.scan(day, section, "error", error=str(e))
+            return len(requested_days)
+    for day in requested_days:
         progress(f"{day}: sayı ve ilan bağlantıları kontrol ediliyor…")
         try:
             raw = client.get(main_url(day))
