@@ -1,0 +1,22 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "resmi-gazete-agent"
+version = "0.2.0"
+description = "Local Turkish Official Gazette announcement archive and evidence search"
+requires-python = ">=3.10"
+dependencies = []
+
+[project.optional-dependencies]
+pdf = ["pypdf>=6,<8"]
+
+[project.scripts]
+rg-agent = "rgagent.__main__:main"
+
+[tool.setuptools.packages.find]
+include = ["rgagent*"]
+
+[tool.setuptools.package-data]
+rgagent = ["index.html"]

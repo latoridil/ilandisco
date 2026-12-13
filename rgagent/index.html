@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>İlan — Resmî Gazete Search</title>
+<style>
+:root{color-scheme:light;--paper:#f5f1e8;--ink:#332b24;--muted:#817669;--rule:#cec4b5;--red:#9f3b28}
+*{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);font-family:Georgia,'Times New Roman',serif;-webkit-font-smoothing:antialiased}
+main{max-width:1120px;margin:0 auto;padding:94px 44px 80px}.masthead{margin-bottom:52px;display:flex;align-items:baseline;gap:24px}
+h1{font-size:112px;line-height:.9;letter-spacing:-8px;font-weight:400;margin:0}h1 span{color:var(--red)}.edition{font-family:ui-monospace,'Courier New',monospace;text-transform:uppercase;font-size:11px;line-height:1.9;letter-spacing:2px;color:var(--muted)}
+form{display:flex;border-top:1px solid var(--ink);border-bottom:1px solid var(--ink);align-items:stretch;min-height:90px;gap:0}input,select,button{font-family:inherit;color:inherit;border:0;border-radius:0;background:transparent}input{flex:1;min-width:0;font-size:36px;letter-spacing:-.8px;padding:20px 20px 20px 0;outline:none}input::placeholder{color:#a39686;opacity:1}select{font-size:17px;cursor:pointer;padding:0 24px 0 12px;max-width:180px}button{font-size:24px;padding:0 28px;cursor:pointer;border-left:1px solid var(--rule);color:var(--red)}button:hover{background:#eae1d3}button:disabled{color:var(--muted);cursor:wait}input:focus-visible{box-shadow:inset 0 -2px var(--red)}select:focus-visible,button:focus-visible,a:focus-visible{outline:2px solid var(--red);outline-offset:4px}
+.status{font-family:ui-monospace,'Courier New',monospace;font-size:11px;line-height:1.8;color:var(--muted);min-height:40px;padding:13px 0;letter-spacing:.2px}.status:empty{padding:0}#results{margin-top:20px}.result{display:grid;grid-template-columns:112px 1fr;gap:24px;padding:27px 0 30px;border-bottom:1px solid var(--rule)}time{font-family:ui-monospace,'Courier New',monospace;font-size:11px;line-height:1.7;letter-spacing:.4px;color:var(--muted);padding-top:7px}h2{font-size:27px;font-weight:400;line-height:1.25;letter-spacing:-.5px;margin:0 0 12px}p{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;color:#756b60;font-size:15px;line-height:1.7;margin:0 0 13px;max-width:760px}a{color:var(--red);text-underline-offset:4px;text-decoration-thickness:1px;font-size:15px}.empty{font-size:23px;color:var(--muted);padding:28px 0}.scope{font-family:ui-monospace,'Courier New',monospace;font-size:10px;color:#9a8c7b;letter-spacing:.3px;margin-top:30px}mark{background:#e9ddc8;color:inherit}
+@media(max-width:700px){main{padding:60px 24px}.masthead{margin-bottom:35px;gap:20px}h1{font-size:84px;letter-spacing:-6px}.edition{font-size:9px;letter-spacing:1px}form{flex-wrap:wrap}input{font-size:30px;flex-basis:100%;padding:20px 0;border-bottom:1px solid var(--rule)}select{flex:1;max-width:none;padding:18px 0;font-size:16px}button{font-size:21px;padding:14px 24px}.result{grid-template-columns:1fr;gap:9px;padding:24px 0}time{padding:0}h2{font-size:25px}}
+@media(prefers-reduced-motion:no-preference){.result{animation:appear .2s ease-out}@keyframes appear{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:translateY(0)}}}
+</style>
+</head>
+<body>
+<main>
+<header class="masthead"><h1>ilan<span>.</span></h1><div class="edition">Resmî Gazete<br>Search archive</div></header>
+<form id="search-form" role="search">
+<input id="keyword" type="search" placeholder="Keyword…" aria-label="Keyword" maxlength="200" autocomplete="off" required>
+<select id="days" aria-label="Last X days"><option value="1">Today</option><option value="3">Last 3 days</option><option value="7" selected>Last 7 days</option><option value="15">Last 15 days</option></select>
+<button id="submit" type="submit">Search</button>
+</form>
+<div id="status" class="status" role="status" aria-live="polite"></div>
+<section id="results" aria-label="Search results"></section>
+<div class="scope">Çeşitli ilanlar · Resmî Gazete arşivi</div>
+</main>
+<script>
+const token='__TOKEN__', $=id=>document.getElementById(id);
+const escape=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let revision=0;
+function results(r){
+  const seen=new Set(), hits=r.hits.filter(h=>!seen.has(h.url)&&seen.add(h.url));
+  const fmt=d=>d.split('-').reverse().join('.');
+  $('results').innerHTML=hits.map(h=>{
+    const preview=h.snippet.replace(/\s+/g,' ').trim();
+    return `<article class="result"><time datetime="${escape(h.date)}">${fmt(h.date)}</time><div><h2>${escape(h.title.replace(/:\s*$/,''))}</h2><p>${escape(preview.slice(0,280))}${preview.length>280?'…':''}</p><a href="${escape(h.source)}" target="_blank" rel="noopener noreferrer">İlana git ↗</a></div></article>`;
+  }).join('')||'<div class="empty">Eşleşme bulunamadı.</div>';
+  const partial=r.incomplete?' · Bazı günler henüz okunamadı.':'';
+  $('status').textContent=`${hits.length} sonuç · ${fmt(r.query.start)} — ${fmt(r.query.end)}${partial}`;
+}
+async function poll(id){
+  try{
+    const response=await fetch('/job',{headers:{'X-Agent-Token':token}});
+    if(!response.ok)throw Error('Arama tamamlanamadı.');
+    const job=await response.json();
+    if(id!==revision)return;
+    if(job.running){setTimeout(()=>poll(id),1500);return;}
+    $('submit').disabled=false;
+    if(job.error){$('status').textContent='Arşiv güncellenemedi. Görünen sonuçlar mevcut kayıtlardan.';return;}
+    if(job.result)results(job.result);
+  }catch(e){if(id===revision){$('submit').disabled=false;$('status').textContent=e.message;}}
+}
+$('search-form').addEventListener('submit',async e=>{
+  e.preventDefault();const keyword=$('keyword').value.trim();if(!keyword)return;
+  const id=++revision;$('submit').disabled=true;$('status').textContent='Aranıyor…';
+  try{
+    const response=await fetch('/search',{method:'POST',headers:{'Content-Type':'application/json','X-Agent-Token':token},body:JSON.stringify({keyword,days:Number($('days').value)})});
+    const data=await response.json();if(!response.ok)throw Error(data.error||'Arama tamamlanamadı.');
+    if(id!==revision)return;results(data.result);
+    if(data.refreshing){$('status').textContent+=' · Arşiv güncelleniyor…';poll(id);}else{$('submit').disabled=false;}
+  }catch(e){if(id===revision){$('submit').disabled=false;$('status').textContent=e.message;}}
+});
+</script>
+</body>
+</html>

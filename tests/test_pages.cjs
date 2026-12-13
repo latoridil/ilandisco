@@ -1,0 +1,16 @@
+const assert=require('node:assert/strict');
+const {normalize,dateRange,findResults}=require('../scripts/pages_search.js');
+const date=new Date('2026-12-13T20:00:00Z');
+assert.equal(normalize('MİMARLIK'),'mimarlik');
+assert.deepEqual(dateRange(3,date),{start:'2026-12-11',end:'2026-12-13'});
+assert.equal(dateRange(1,new Date('2026-12-13T22:00:00Z')).end,'2026-12-14');
+assert.throws(()=>dateRange(10,date));
+const doc={title:'Test Üniversitesi',date:'2026-12-13',url:'https://www.resmigazete.gov.tr/test.pdf',page:2,text:'Ankara mimarlık araştırma görevlisi'};
+const index={documents:[doc,{...doc,page:3}],coverage:[{date:'2026-12-13',status:'ok'}]};
+const result=findResults(index,'mimarlık Ankara',1,date);
+assert.equal(result.hits.length,1);assert.equal(result.incomplete,0);assert.match(result.hits[0].source,/#page=2$/);
+assert.equal(findResults(index,'peyzaj',3,date).incomplete,2);
+assert.equal(findResults(index,'peyzaj',3,date).hits.length,0);
+assert.equal(findResults({...index,documents:[{...doc,url:'javascript:alert(1)'}]},'mimarlık',1,date).hits.length,0);
+assert.equal(findResults({...index,documents:[{...doc,date:'2026-12-10'}]},'mimarlık',3,date).hits.length,0);
+console.log('Static search: 11 assertions passed.');
