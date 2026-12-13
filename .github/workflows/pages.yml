@@ -11,7 +11,8 @@ env:
   PYTHONUNBUFFERED: '1'
 concurrency:
   group: ilandisco-pages
-  cancel-in-progress: true
+  # Let a running refresh finish (it saves its downloads); a newer run waits for it.
+  cancel-in-progress: false
 jobs:
   refresh:
     runs-on: ubuntu-latest
@@ -35,15 +36,19 @@ jobs:
       - name: Refresh the last five days
         run: |
           set +e
-          timeout 900s python3 -m rgagent --data data sync --days 5 --refresh
+          timeout 900s python3 -m rgagent --data data sync --days 5
           result=$?
           if [ "$result" -ne 0 ]; then echo '::warning::Some pages in the five-day window could not be read; existing results remain available.'; fi
-      - name: Build refreshed search
-        run: python3 scripts/build_pages.py --data data --out site
+      - name: Drop days older than the window
+        run: python3 -m rgagent --data data prune --keep-days 6
+      # Save right after the download so a failed or cancelled run still keeps its progress.
       - uses: actions/cache/save@v4
+        if: always() && hashFiles('data/archive.sqlite3') != ''
         with:
           path: data/archive.sqlite3
           key: archive-v1-${{ github.run_id }}-${{ github.run_attempt }}
+      - name: Build refreshed search
+        run: python3 scripts/build_pages.py --data data --out site
       - uses: actions/upload-pages-artifact@v4
         with:
           path: site

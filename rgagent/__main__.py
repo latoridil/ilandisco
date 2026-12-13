@@ -70,6 +70,8 @@ def main(argv=None):
     p.add_argument("--title", required=True)
     p.add_argument("--section", choices=["2", "3", "4"], default="4")
     p.add_argument("--ocr", action="store_true")
+    p = sub.add_parser("prune", help="Son N günden eski kayıtları ve dosyaları sil")
+    p.add_argument("--keep-days", type=int, default=7)
     sub.add_parser("doctor", help="Python, PDF ve OCR araçlarını kontrol et")
     args = parser.parse_args(argv)
     args.data = args.data.expanduser().resolve()
@@ -118,6 +120,13 @@ def main(argv=None):
                 with sync_lock(args.data):
                     failures = sync(store, start, args.end, args.scope, ocr=args.ocr, force_ocr=args.force_ocr, refresh=args.refresh)
                 return 2 if failures else 0
+            if args.command == "prune":
+                if args.keep_days < 1:
+                    raise ValueError("--keep-days en az 1 olmalı.")
+                with sync_lock(args.data):
+                    removed = store.prune(today() - timedelta(days=args.keep_days - 1))
+                print(f"{removed} eski belge silindi.")
+                return 0
             if args.command == "ask":
                 q = parse_question(args.question)
                 if args.refresh:
