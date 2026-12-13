@@ -44,6 +44,7 @@ def main(argv=None):
     p.add_argument("--scope", choices=["various", "all"], default="various")
     p.add_argument("--ocr", action="store_true")
     p.add_argument("--force-ocr", action="store_true")
+    p.add_argument("--refresh", action="store_true", help="Önbellekteki belgeleri de yeniden indir")
     p = sub.add_parser("ask", help="Türkçe soru sor; varsayılan olarak sadece yerel arşivde ara")
     p.add_argument("question")
     p.add_argument("--refresh", action="store_true", help="Yanıtlamadan önce ilgili günleri tara")
@@ -115,7 +116,7 @@ def main(argv=None):
                 if args.end > today():
                     raise ValueError("Gelecek tarih taranamaz.")
                 with sync_lock(args.data):
-                    failures = sync(store, start, args.end, args.scope, ocr=args.ocr, force_ocr=args.force_ocr)
+                    failures = sync(store, start, args.end, args.scope, ocr=args.ocr, force_ocr=args.force_ocr, refresh=args.refresh)
                 return 2 if failures else 0
             if args.command == "ask":
                 q = parse_question(args.question)

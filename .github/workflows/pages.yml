@@ -1,10 +1,10 @@
-name: Publish ilandisco and refresh today
+name: Publish ilandisco and refresh the last five days
 on:
   push:
     branches: [main]
   workflow_dispatch:
   schedule:
-    - cron: '17 6 * * *'
+    - cron: '0 5 * * *'
 permissions:
   contents: read
 env:
@@ -40,7 +40,7 @@ jobs:
   refresh:
     needs: publish
     runs-on: ubuntu-latest
-    timeout-minutes: 8
+    timeout-minutes: 20
     permissions:
       contents: read
       pages: write
@@ -57,12 +57,12 @@ jobs:
           restore-keys: archive-v1-
       - name: Install PDF reader
         run: sudo apt-get update && sudo apt-get install -y poppler-utils
-      - name: Refresh today with a three minute limit
+      - name: Refresh the last five days
         run: |
           set +e
-          timeout 180s python3 -m rgagent --data data sync --days 1
+          timeout 900s python3 -m rgagent --data data sync --days 5 --refresh
           result=$?
-          if [ "$result" -ne 0 ]; then echo '::warning::Today is only partially indexed; existing results remain available.'; fi
+          if [ "$result" -ne 0 ]; then echo '::warning::Some pages in the five-day window could not be read; existing results remain available.'; fi
       - name: Build refreshed search
         run: python3 scripts/build_pages.py --data data --out site
       - uses: actions/cache/save@v4

@@ -19,13 +19,12 @@ form{display:flex;border-top:1px solid var(--ink);border-bottom:1px solid var(--
 <main>
 <header class="masthead"><h1>ilan<span>.</span></h1><div class="edition">Resmî Gazete<br>Search archive</div></header>
 <form id="search-form" role="search">
-<input id="keyword" type="search" placeholder="Keyword…" aria-label="Keyword" maxlength="200" autocomplete="off" required>
-<select id="days" aria-label="Last X days"><option value="1">Today</option><option value="3">Last 3 days</option><option value="7" selected>Last 7 days</option><option value="15">Last 15 days</option></select>
+<input id="keyword" type="search" placeholder="Keyword…" aria-label="Keyword" maxlength="200" autocomplete="off">
 <button id="submit" type="submit">Search</button>
 </form>
 <div id="status" class="status" role="status" aria-live="polite"></div>
 <section id="results" aria-label="Search results"></section>
-<div class="scope">Çeşitli ilanlar · Resmî Gazete arşivi</div>
+
 </main>
 <script>
 const token='__TOKEN__', $=id=>document.getElementById(id);
@@ -57,7 +56,7 @@ $('search-form').addEventListener('submit',async e=>{
   e.preventDefault();const keyword=$('keyword').value.trim();if(!keyword)return;
   const id=++revision;$('submit').disabled=true;$('status').textContent='Aranıyor…';
   try{
-    const response=await fetch('/search',{method:'POST',headers:{'Content-Type':'application/json','X-Agent-Token':token},body:JSON.stringify({keyword,days:Number($('days').value)})});
+    const response=await fetch('/search',{method:'POST',headers:{'Content-Type':'application/json','X-Agent-Token':token},body:JSON.stringify({keyword,days:5})});
     const data=await response.json();if(!response.ok)throw Error(data.error||'Arama tamamlanamadı.');
     if(id!==revision)return;results(data.result);
     if(data.refreshing){$('status').textContent+=' · Arşiv güncelleniyor…';poll(id);}else{$('submit').disabled=false;}

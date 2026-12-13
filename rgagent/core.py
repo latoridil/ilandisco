@@ -318,7 +318,7 @@ def extract_pdf(path, ocr=False, force_ocr=False):
     return result
 
 
-def sync(store, start, end, scope="various", fetcher=None, ocr=False, force_ocr=False, progress=print):
+def sync(store, start, end, scope="various", fetcher=None, ocr=False, force_ocr=False, progress=print, refresh=False):
     requested = ["4"] if scope == "various" else list(SECTIONS)
     client = fetcher or Fetcher()
     failures = 0
@@ -372,7 +372,7 @@ def sync(store, start, end, scope="various", fetcher=None, ocr=False, force_ocr=
                     try:
                         old = store.db.execute("SELECT * FROM documents WHERE url=?", (url,)).fetchone()
                         # Cache only recently successful extractions; revalidate at least daily.
-                        if old and old["status"] == "ok" and not force_ocr and (datetime.fromisoformat(now()) - datetime.fromisoformat(old["checked_at"])).total_seconds() < 86400:
+                        if old and old["status"] == "ok" and not refresh and not force_ocr and (datetime.fromisoformat(now()) - datetime.fromisoformat(old["checked_at"])).total_seconds() < 86400:
                             with store.db:
                                 store.db.execute("UPDATE documents SET active=1 WHERE url=?", (url,))
                             status = "ok"
@@ -454,7 +454,7 @@ def keyword_query(keyword, days=7, anchor=None):
     """Literal keyword search; no inferred topic, hiring intent or hidden filters."""
     if not isinstance(keyword, str) or not keyword.strip() or len(keyword) > 200:
         raise ValueError("Bir keyword yaz (en fazla 200 karakter).")
-    if type(days) is not int or days not in (1, 3, 7, 15):
+    if type(days) is not int or days not in (1, 3, 5, 7, 15):
         raise ValueError("Today, Last 3 days, Last 7 days veya Last 15 days seç.")
     terms = re.findall(r"\w+", keyword, re.UNICODE)
     if not terms:
