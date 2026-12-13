@@ -131,6 +131,31 @@ class AgentTests(unittest.TestCase):
         self.assertEqual(self.store.db.execute('select count(*) from documents').fetchone()[0],1)
         self.assertEqual(search(self.store,parse_question('bugün mimarlık kadrosu',DAY))['incomplete'],0)
 
+    def test_complete_past_day_not_refetched(self):
+        fetcher=FixtureFetcher({main_url(DAY):MAIN,INDEX:LIST,URL:b'%PDF-test'})
+        with patch('rgagent.core.extract_pdf',return_value=[{'text':HIRING_TEXT,'method':'pdf-text','status':'ok'}]), \
+             patch('rgagent.core.today',return_value=date(2026,12,14)):
+            sync(self.store,DAY,DAY,fetcher=fetcher,progress=lambda _:None)
+            sync(self.store,DAY,DAY,fetcher=fetcher,progress=lambda _:None)
+        self.assertEqual(fetcher.calls.count(main_url(DAY)),1)
+
+    def test_today_is_rechecked_but_documents_reused(self):
+        fetcher=FixtureFetcher({main_url(DAY):MAIN,INDEX:LIST,URL:b'%PDF-test'})
+        with patch('rgagent.core.extract_pdf',return_value=[{'text':HIRING_TEXT,'method':'pdf-text','status':'ok'}]), \
+             patch('rgagent.core.today',return_value=DAY):
+            sync(self.store,DAY,DAY,fetcher=fetcher,progress=lambda _:None)
+            sync(self.store,DAY,DAY,fetcher=fetcher,progress=lambda _:None)
+        self.assertEqual(fetcher.calls.count(main_url(DAY)),2)
+        self.assertEqual(fetcher.calls.count(URL),1)
+
+    def test_prune_drops_old_days(self):
+        self.insert()
+        self.insert(url=URL.replace('20261213','20261201'),day=date(2026,12,1))
+        self.assertEqual(self.store.prune(date(2026,12,9)),1)
+        days=[r[0] for r in self.store.db.execute('select day from documents')]
+        self.assertEqual(days,['2026-12-13'])
+        self.assertEqual(self.store.db.execute('select count(*) from pages').fetchone()[0],1)
+
     def test_network_failure_not_absence(self):
         fetcher=FixtureFetcher({main_url(DAY):OSError('DNS unavailable')})
         self.assertEqual(sync(self.store,DAY,DAY,fetcher=fetcher,progress=lambda _:None),1)

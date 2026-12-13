@@ -152,7 +152,7 @@ class SafeRedirect(urllib.request.HTTPRedirectHandler):
 
 
 class Fetcher:
-    def __init__(self, delay=1.5, timeout=25, attempts=3):
+    def __init__(self, delay=1.5, timeout=15, attempts=2):
         self.delay, self.timeout, self.attempts = delay, timeout, attempts
         self.last = 0
         self.robot = None
@@ -266,6 +266,20 @@ class Store:
                                 (url, number, page["text"], page["method"], page["status"]))
         return status
 
+    def prune(self, before):
+        """Delete every day earlier than `before`, plus raw files no longer referenced."""
+        with self.db:
+            self.db.execute("DELETE FROM pages WHERE url IN (SELECT url FROM documents WHERE day < ?)", (str(before),))
+            removed = self.db.execute("DELETE FROM documents WHERE day < ?", (str(before),)).rowcount
+            self.db.execute("DELETE FROM scans WHERE day < ?", (str(before),))
+        keep = {row[0] for row in self.db.execute("SELECT raw_path FROM documents WHERE raw_path IS NOT NULL")}
+        cutoff = time.time() - 2 * 86400  # day/index HTML pages are unreferenced; keep recent ones
+        for path in (self.root / "raw").iterdir():
+            if str(path.relative_to(self.root)) not in keep and path.stat().st_mtime < cutoff:
+                path.unlink()
+        self.db.execute("VACUUM")
+        return removed
+
     def doc_error(self, url, day, section, title, error):
         # Old successfully extracted text is retained, but explicitly marked stale.
         with self.db:
@@ -334,6 +348,13 @@ def sync(store, start, end, scope="various", fetcher=None, ocr=False, force_ocr=
                     store.scan(day, section, "error", error=str(e))
             return len(requested_days)
     for day in requested_days:
+        # A past day's issue never changes: once every section was read fully, skip it.
+        if not refresh and not force_ocr and day < today() and all(
+                (row := store.db.execute("SELECT status FROM scans WHERE day=? AND section=?",
+                                         (str(day), section)).fetchone()) and row["status"] == "ok"
+                for section in requested):
+            progress(f"{day}: zaten tamamlandı, atlanıyor.")
+            continue
         progress(f"{day}: sayı ve ilan bağlantıları kontrol ediliyor…")
         try:
             raw = client.get(main_url(day))
@@ -371,8 +392,8 @@ def sync(store, start, end, scope="various", fetcher=None, ocr=False, force_ocr=
                     progress(f"{day} · {SECTIONS[section]} · {number}/{found}: {title}")
                     try:
                         old = store.db.execute("SELECT * FROM documents WHERE url=?", (url,)).fetchone()
-                        # Cache only recently successful extractions; revalidate at least daily.
-                        if old and old["status"] == "ok" and not refresh and not force_ocr and (datetime.fromisoformat(now()) - datetime.fromisoformat(old["checked_at"])).total_seconds() < 86400:
+                        # Published PDFs do not change: reuse any successful extraction.
+                        if old and old["status"] == "ok" and not refresh and not force_ocr:
                             with store.db:
                                 store.db.execute("UPDATE documents SET active=1 WHERE url=?", (url,))
                             status = "ok"
