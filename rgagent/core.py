@@ -332,6 +332,21 @@ def extract_pdf(path, ocr=False, force_ocr=False):
     return result
 
 
+def reusable(status, ocr=False):
+    """A downloaded document is final unless it failed, or OCR could now fill weak pages."""
+    return status == "ok" or (status == "partial" and not ocr)
+
+
+def day_done(store, day, section, ocr=False):
+    scan = store.db.execute("SELECT status,found FROM scans WHERE day=? AND section=?",
+                            (str(day), section)).fetchone()
+    if not scan or scan["status"] not in ("ok", "partial") or not scan["found"]:
+        return False
+    statuses = [r[0] for r in store.db.execute(
+        "SELECT status FROM documents WHERE day=? AND section=? AND active=1", (str(day), section))]
+    return len(statuses) == scan["found"] and all(reusable(s, ocr) for s in statuses)
+
+
 def sync(store, start, end, scope="various", fetcher=None, ocr=False, force_ocr=False, progress=print, refresh=False):
     requested = ["4"] if scope == "various" else list(SECTIONS)
     client = fetcher or Fetcher()
@@ -348,11 +363,9 @@ def sync(store, start, end, scope="various", fetcher=None, ocr=False, force_ocr=
                     store.scan(day, section, "error", error=str(e))
             return len(requested_days)
     for day in requested_days:
-        # A past day's issue never changes: once every section was read fully, skip it.
+        # A past day's issue never changes: once every document was downloaded, skip it.
         if not refresh and not force_ocr and day < today() and all(
-                (row := store.db.execute("SELECT status FROM scans WHERE day=? AND section=?",
-                                         (str(day), section)).fetchone()) and row["status"] == "ok"
-                for section in requested):
+                day_done(store, day, section, ocr) for section in requested):
             progress(f"{day}: zaten tamamlandı, atlanıyor.")
             continue
         progress(f"{day}: sayı ve ilan bağlantıları kontrol ediliyor…")
@@ -393,7 +406,7 @@ def sync(store, start, end, scope="various", fetcher=None, ocr=False, force_ocr=
                     try:
                         old = store.db.execute("SELECT * FROM documents WHERE url=?", (url,)).fetchone()
                         # Published PDFs do not change: reuse any successful extraction.
-                        if old and old["status"] == "ok" and not refresh and not force_ocr:
+                        if old and reusable(old["status"], ocr) and not refresh and not force_ocr:
                             with store.db:
                                 store.db.execute("UPDATE documents SET active=1 WHERE url=?", (url,))
                             status = "ok"

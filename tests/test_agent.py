@@ -148,6 +148,24 @@ class AgentTests(unittest.TestCase):
         self.assertEqual(fetcher.calls.count(main_url(DAY)),2)
         self.assertEqual(fetcher.calls.count(URL),1)
 
+    def test_partial_pdf_not_redownloaded_without_ocr(self):
+        fetcher=FixtureFetcher({main_url(DAY):MAIN,INDEX:LIST,URL:b'%PDF-test'})
+        weak=[{'text':HIRING_TEXT,'method':'pdf-text','status':'ok'},{'text':'','method':'pdf-text','status':'needs_ocr'}]
+        with patch('rgagent.core.extract_pdf',return_value=weak), patch('rgagent.core.today',return_value=DAY):
+            sync(self.store,DAY,DAY,fetcher=fetcher,progress=lambda _:None)
+            sync(self.store,DAY,DAY,fetcher=fetcher,progress=lambda _:None)
+        self.assertEqual(fetcher.calls.count(URL),1)
+        with patch('rgagent.core.today',return_value=date(2026,12,14)):
+            sync(self.store,DAY,DAY,fetcher=fetcher,progress=lambda _:None)
+        self.assertEqual(fetcher.calls.count(main_url(DAY)),2)
+
+    def test_failed_download_is_retried_next_run(self):
+        fetcher=FixtureFetcher({main_url(DAY):MAIN,INDEX:LIST,URL:OSError('timeout')})
+        with patch('rgagent.core.today',return_value=date(2026,12,14)):
+            sync(self.store,DAY,DAY,fetcher=fetcher,progress=lambda _:None)
+            sync(self.store,DAY,DAY,fetcher=fetcher,progress=lambda _:None)
+        self.assertEqual(fetcher.calls.count(URL),2)
+
     def test_prune_drops_old_days(self):
         self.insert()
         self.insert(url=URL.replace('20261213','20261201'),day=date(2026,12,1))
